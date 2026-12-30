@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ThermoLab 12 — Hệ Thống Thi Chuẩn Hóa Vật Lí Nhiệt</title>
+  <title>ThermoLab 12 </title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1963,7 +1963,6 @@
           <div class="flex items-center gap-4 text-xs">
             <div><span class="ink-muted">TB:</span> <strong class="font-mono tabular-nums text-petrol-700 dark:text-teal-300">${avgScore}</strong></div>
             <div><span class="ink-muted">Cao nhất:</span> <strong class="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">${bestScore}</strong></div>
-            ${allItems.length > 0 ? `<button id="modal-clear-all-results" type="button" class="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">Xóa tất cả</button>` : ''}
           </div>
         </div>
 
@@ -2005,7 +2004,6 @@
                         <td class="py-3 px-2 hidden md:table-cell text-xs ink-muted whitespace-nowrap">${h.timestamp}</td>
                         <td class="py-3 pl-2 text-right whitespace-nowrap space-x-1.5">
                           ${hasSnap ? `<button type="button" data-view-history-idx="${origIdx}" class="px-2.5 py-1 rounded-lg bg-petrol-600 hover:bg-petrol-700 text-white text-[11px] font-semibold transition">Xem</button>` : ''}
-                          <button type="button" data-del-history-idx="${origIdx}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="Xóa lượt này">✕</button>
                         </td>
                       </tr>
                     `;
@@ -2024,17 +2022,6 @@
     const sel = document.getElementById('results-exam-filter');
     if (sel) sel.addEventListener('change', () => openAllResultsModal(sel.value));
 
-    const clr = document.getElementById('modal-clear-all-results');
-    if (clr) {
-      clr.addEventListener('click', () => {
-        state.history = [];
-        saveStorage({ history: [], theme: state.theme, scratchpads: state.scratchpads });
-        showToast('Đã xóa toàn bộ lịch sử kết quả', 'info');
-        closeModal();
-        render();
-      });
-    }
-
     document.querySelectorAll('[data-view-history-idx]').forEach(btn => {
       btn.addEventListener('click', () => {
         const item = state.history[Number(btn.dataset.viewHistoryIdx)];
@@ -2050,17 +2037,6 @@
       });
     });
 
-    document.querySelectorAll('[data-del-history-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.delHistoryIdx);
-        if (idx >= 0 && idx < state.history.length) {
-          state.history.splice(idx, 1);
-          saveStorage({ history: state.history, theme: state.theme, scratchpads: state.scratchpads });
-          openAllResultsModal(filterExamId);
-          render();
-        }
-      });
-    });
   }
 
   // =========================================================================
@@ -2333,7 +2309,6 @@
           <section class="surface-card rounded-2xl p-5">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-xs font-bold uppercase tracking-wider ink-muted">Lịch sử làm bài</h2>
-              <button id="btn-clear-history" type="button" class="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">Xóa</button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs sm:text-sm text-left">
@@ -3062,15 +3037,6 @@
       const fBtn = document.getElementById('btn-open-formulas-lobby');
       if (fBtn) fBtn.addEventListener('click', () => openDrawer('formulas'));
 
-      const clearH = document.getElementById('btn-clear-history');
-      if (clearH) {
-        clearH.addEventListener('click', () => {
-          state.history = [];
-          saveStorage({ history: [], theme: state.theme, scratchpads: state.scratchpads });
-          showToast('Đã xóa lịch sử làm bài', 'info');
-          render();
-        });
-      }
     } else if (state.view === 'exam') {
       document.getElementById('btn-exit-exam').addEventListener('click', confirmExitExamModal);
       document.getElementById('btn-submit-exam').addEventListener('click', confirmSubmitModal);
