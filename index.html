@@ -1805,19 +1805,23 @@
     const res = gradeExam(state.activeExam);
     state.lastResult = res;
     state.resultFilter = 'all';
-    if (!res.isSubset) {
-      state.history.unshift({
-        examId: res.examId,
-        examTitle: res.examTitle,
-        mode: res.mode,
-        totalScore: res.totalScore,
-        maxScore: res.maxScore,
-        elapsedSec: res.elapsedSec,
-        timestamp: res.timestamp
-      });
-      if (state.history.length > 20) state.history.length = 20;
-      saveStorage({ history: state.history, theme: state.theme, scratchpads: state.scratchpads });
-    }
+    state.history.unshift({
+      id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      examId: res.examId,
+      examTitle: res.examTitle,
+      mode: res.mode,
+      isSubset: !!res.isSubset,
+      totalScore: res.totalScore,
+      maxScore: res.maxScore,
+      p1Score: res.p1 ? res.p1.score : null,
+      p2Score: res.p2 ? res.p2.score : null,
+      p3Score: res.p3 ? res.p3.score : null,
+      elapsedSec: res.elapsedSec,
+      timestamp: res.timestamp,
+      resultSnapshot: res
+    });
+    if (state.history.length > 200) state.history.length = 200;
+    saveStorage({ history: state.history, theme: state.theme, scratchpads: state.scratchpads });
     if (!auto) playChime('finish');
     closeModal();
     state.view = 'result';
@@ -1901,6 +1905,162 @@
     root.classList.add('hidden');
     root.classList.remove('flex');
     root.innerHTML = '';
+  }
+
+  function renderResultsLookupButton() {
+    const count = state.history.length;
+    return `
+      <button type="button" data-open-all-results="1" style="width:1cm;height:1cm;" title="Tra tất cả kết quả đã nộp" aria-label="Tra tất cả kết quả đã nộp" class="relative shrink-0 rounded-xl bg-petrol-600 hover:bg-petrol-700 text-white shadow-sm flex items-center justify-center transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="M9 12h6"/>
+          <path d="M9 16h4"/>
+        </svg>
+        ${count > 0 ? `<span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 dark:bg-teal-400 text-white dark:text-slate-950 text-[10px] font-mono font-bold flex items-center justify-center shadow">${count > 99 ? '99+' : count}</span>` : ''}
+      </button>
+    `;
+  }
+
+  function openAllResultsModal(filterExamId = 'all') {
+    const allItems = state.history || [];
+    const filtered = filterExamId === 'all' ? allItems : allItems.filter(h => h.examId === filterExamId);
+    const fullItems = filtered.filter(h => !h.isSubset && h.maxScore > 0);
+    const avgScore = fullItems.length
+      ? (fullItems.reduce((s, h) => s + Number(h.totalScore || 0), 0) / fullItems.length).toFixed(2)
+      : '—';
+    const bestScore = fullItems.length
+      ? Math.max(...fullItems.map(h => Number(h.totalScore || 0))).toFixed(2)
+      : '—';
+
+    openModal(`
+      <div class="surface-card rounded-2xl max-w-3xl w-full max-h-[86vh] shadow-2xl overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-hair flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-petrol-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                <rect x="9" y="3" width="6" height="4" rx="1"/>
+                <path d="M9 12h6"/><path d="M9 16h4"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-bold">Tất cả kết quả đã nộp</h3>
+              <p class="text-xs ink-muted">${filtered.length} lượt nộp${filterExamId === 'all' ? '' : ' cho đề đang lọc'}</p>
+            </div>
+          </div>
+          <button id="modal-close-results" type="button" class="w-8 h-8 rounded-lg surface-subtle border border-hair flex items-center justify-center text-sm font-bold hover:opacity-80 transition" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="px-5 py-3 surface-subtle border-b border-hair flex flex-wrap items-center justify-between gap-3">
+          <select id="results-exam-filter" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-card border border-hair outline-none">
+            <option value="all" ${filterExamId === 'all' ? 'selected' : ''}>Tất cả 7 đề (${allItems.length})</option>
+            ${EXAMS.map((ex, idx) => {
+              const cnt = allItems.filter(h => h.examId === ex.id).length;
+              return `<option value="${ex.id}" ${filterExamId === ex.id ? 'selected' : ''}>Đề 0${idx + 1}: ${ex.school} (${cnt})</option>`;
+            }).join('')}
+          </select>
+          <div class="flex items-center gap-4 text-xs">
+            <div><span class="ink-muted">TB:</span> <strong class="font-mono tabular-nums text-petrol-700 dark:text-teal-300">${avgScore}</strong></div>
+            <div><span class="ink-muted">Cao nhất:</span> <strong class="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">${bestScore}</strong></div>
+            ${allItems.length > 0 ? `<button id="modal-clear-all-results" type="button" class="text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline">Xóa tất cả</button>` : ''}
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto custom-scroll flex-1">
+          ${filtered.length === 0 ? `
+            <div class="py-12 text-center space-y-2">
+              <div class="text-sm font-semibold">Chưa có kết quả nào được lưu</div>
+              <p class="text-xs ink-muted">Khi bạn hoàn thành và nộp bài, toàn bộ điểm số và lịch sử sẽ tự động hiển thị tại đây.</p>
+            </div>
+          ` : `
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead>
+                  <tr class="border-b border-hair text-[11px] uppercase tracking-wider ink-muted">
+                    <th class="pb-2.5 pr-3">Đề thi</th>
+                    <th class="pb-2.5 px-2">Điểm</th>
+                    <th class="pb-2.5 px-2 hidden sm:table-cell">Chế độ</th>
+                    <th class="pb-2.5 px-2">Thời gian</th>
+                    <th class="pb-2.5 px-2 hidden md:table-cell">Nộp lúc</th>
+                    <th class="pb-2.5 pl-2 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800/80">
+                  ${filtered.map(h => {
+                    const origIdx = allItems.indexOf(h);
+                    const hasSnap = !!h.resultSnapshot;
+                    const modeLabel = h.isSubset ? 'Làm lại câu sai' : (h.mode === 'practice' ? 'Tự luyện' : 'Thi thật');
+                    return `
+                      <tr>
+                        <td class="py-3 pr-3">
+                          <div class="font-semibold leading-snug">${h.examTitle}</div>
+                          <div class="text-[11px] ink-muted md:hidden mt-0.5">${h.timestamp}</div>
+                        </td>
+                        <td class="py-3 px-2 font-mono font-bold tabular-nums text-petrol-700 dark:text-teal-300 whitespace-nowrap">${h.totalScore}/${h.maxScore}</td>
+                        <td class="py-3 px-2 hidden sm:table-cell whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold surface-subtle border border-hair">${modeLabel}</span>
+                        </td>
+                        <td class="py-3 px-2 font-mono tabular-nums ink-muted whitespace-nowrap">${formatTime(h.elapsedSec)}</td>
+                        <td class="py-3 px-2 hidden md:table-cell text-xs ink-muted whitespace-nowrap">${h.timestamp}</td>
+                        <td class="py-3 pl-2 text-right whitespace-nowrap space-x-1.5">
+                          ${hasSnap ? `<button type="button" data-view-history-idx="${origIdx}" class="px-2.5 py-1 rounded-lg bg-petrol-600 hover:bg-petrol-700 text-white text-[11px] font-semibold transition">Xem</button>` : ''}
+                          <button type="button" data-del-history-idx="${origIdx}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="Xóa lượt này">✕</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+      </div>
+    `);
+
+    const closeBtn = document.getElementById('modal-close-results');
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+
+    const sel = document.getElementById('results-exam-filter');
+    if (sel) sel.addEventListener('change', () => openAllResultsModal(sel.value));
+
+    const clr = document.getElementById('modal-clear-all-results');
+    if (clr) {
+      clr.addEventListener('click', () => {
+        state.history = [];
+        saveStorage({ history: [], theme: state.theme, scratchpads: state.scratchpads });
+        showToast('Đã xóa toàn bộ lịch sử kết quả', 'info');
+        closeModal();
+        render();
+      });
+    }
+
+    document.querySelectorAll('[data-view-history-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = state.history[Number(btn.dataset.viewHistoryIdx)];
+        if (!item || !item.resultSnapshot) return;
+        const foundExam = EXAMS.find(e => e.id === item.examId);
+        if (foundExam) state.activeExam = foundExam;
+        state.lastResult = item.resultSnapshot;
+        state.resultFilter = 'all';
+        closeModal();
+        state.view = 'result';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    document.querySelectorAll('[data-del-history-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.delHistoryIdx);
+        if (idx >= 0 && idx < state.history.length) {
+          state.history.splice(idx, 1);
+          saveStorage({ history: state.history, theme: state.theme, scratchpads: state.scratchpads });
+          openAllResultsModal(filterExamId);
+          render();
+        }
+      });
+    });
   }
 
   // =========================================================================
@@ -2122,6 +2282,7 @@
             <div class="font-bold text-sm tracking-tight">ThermoLab <span class="text-petrol-600 dark:text-teal-400">12</span></div>
           </div>
           <div class="flex items-center gap-2">
+            ${renderResultsLookupButton()}
             <button id="btn-open-formulas-lobby" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-subtle border border-hair hover:opacity-85 transition">
               ∑ Công thức
             </button>
@@ -2879,6 +3040,10 @@
   }
 
   function bindGlobalEvents() {
+    document.querySelectorAll('[data-open-all-results]').forEach(btn => {
+      btn.addEventListener('click', () => openAllResultsModal('all'));
+    });
+
     document.querySelectorAll('[data-set-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
         applyTheme(btn.dataset.setTheme);
